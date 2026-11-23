@@ -20,27 +20,97 @@ from typing import Any, Union
 
 import numpy as np
 
-from ..graph.base import BaseGraph
+from ..graph.base import ET, VT, BaseGraph
 from ..tensor import TensorStrategy
 from ..utils import EdgeType
-from .gates import (CCZ, CHAD, CNOT, CRX, CRY, CRZ, CSWAP, CSX, CU, CU3, CY,
-                    CZ, HAD, NOT, RXX, RZZ, SWAP, SX, U2, U3, XCX,
-                    ConditionalGate, CPhase, FSim, Gate, Measurement,
-                    ParityPhase, PhaseGadget, S, T, Tofolli, XPhase, Y, YPhase,
-                    Z, ZPhase, gate_types)
+from .gates import (
+    CCZ,
+    CHAD,
+    CNOT,
+    CRX,
+    CRY,
+    CRZ,
+    CSWAP,
+    CSX,
+    CU,
+    CU3,
+    CY,
+    CZ,
+    HAD,
+    NOT,
+    RXX,
+    RZZ,
+    SWAP,
+    SX,
+    U2,
+    U3,
+    XCX,
+    ConditionalGate,
+    CPhase,
+    FSim,
+    Gate,
+    Measurement,
+    ParityPhase,
+    PhaseGadget,
+    S,
+    T,
+    Tofolli,
+    XPhase,
+    Y,
+    YPhase,
+    Z,
+    ZPhase,
+    gate_types,
+)
 
 __all__ = [
-    'Gate', 'gate_types', 'NOT', 'Y', 'Z', 'HAD', 'XPhase', 'YPhase', 'ZPhase', 'U2', 'U3', 'S', 'T', 'SX', 'SWAP', 'RXX', 'RZZ', 'CNOT',
-    'CY', 'CZ', 'CHAD', 'CSX', 'XCX', 'CRX', 'CRY', 'CRZ', 'CPhase', 'CU3', 'CU', 'CSWAP', 'Tofolli', 'CCZ', 'ParityPhase', 'FSim',
-    'Measurement', 'PhaseGadget', 'ConditionalGate',
-    
-    'Circuit', 'CircuitLike', 'id'
+    "Gate",
+    "gate_types",
+    "NOT",
+    "Y",
+    "Z",
+    "HAD",
+    "XPhase",
+    "YPhase",
+    "ZPhase",
+    "U2",
+    "U3",
+    "S",
+    "T",
+    "SX",
+    "SWAP",
+    "RXX",
+    "RZZ",
+    "CNOT",
+    "CY",
+    "CZ",
+    "CHAD",
+    "CSX",
+    "XCX",
+    "CRX",
+    "CRY",
+    "CRZ",
+    "CPhase",
+    "CU3",
+    "CU",
+    "CSWAP",
+    "Tofolli",
+    "CCZ",
+    "ParityPhase",
+    "FSim",
+    "Measurement",
+    "PhaseGadget",
+    "ConditionalGate",
+    "Circuit",
+    "CircuitLike",
+    "id",
 ]
 
 # Note that many of the method of Circuit contain inline imports. These are
 # there to prevent circular imports.
 
-CircuitLike = Union['Circuit', Gate]
+CircuitLike = Union["Circuit", Gate]
+
 
 class Circuit:
     """Class for representing quantum circuits.
@@ -51,11 +121,14 @@ class Circuit:
     The methods in this class that convert a specification of a circuit into an instance of this class,
     generally do not check whether the specification is well-defined. If a bad input is given,
     the behaviour is undefined."""
-    def __init__(self, qubit_amount: int, name: str = '', bit_amount: int | None = None) -> None:
-        self.qubits: int        = qubit_amount
+
+    def __init__(
+        self, qubit_amount: int, name: str = "", bit_amount: int | None = None
+    ) -> None:
+        self.qubits: int = qubit_amount
         self.bits: int = 0 if bit_amount is None else bit_amount
-        self.gates:  list[Gate] = []
-        self.name:   str        = name
+        self.gates: list[Gate] = []
+        self.name: str = name
 
         # If the i-th entry is True, the i-th qubit is initialized to |0>, otherwise the qubit will not be initialized.
         self._initialize_qubits: list[bool] | None = None
@@ -65,24 +138,24 @@ class Circuit:
 
     ### BASIC FUNCTIONALITY
 
-
     def __str__(self) -> str:
-        return "Circuit({!s} qubits, {!s} bits, {!s} gates)".format(self.qubits, self.bits, len(self.gates))
+        return "Circuit({!s} qubits, {!s} bits, {!s} gates)".format(
+            self.qubits, self.bits, len(self.gates)
+        )
 
     def __repr__(self) -> str:
         return str(self)
 
-    def copy(self) -> 'Circuit':
+    def copy(self) -> "Circuit":
         c = Circuit(self.qubits, self.name, self.bits)
         c.gates = [g.copy() for g in self.gates]
         return c
 
-    def adjoint(self) -> 'Circuit':
-        c = Circuit(self.qubits, self.name + 'Adjoint', self.bits)
+    def adjoint(self) -> "Circuit":
+        c = Circuit(self.qubits, self.name + "Adjoint", self.bits)
         for g in reversed(self.gates):
             c.gates.append(g.to_adjoint())
         return c
-
 
     def initialize_qubits(self, initialize_qubits: list[bool]) -> None:
         """
@@ -91,7 +164,9 @@ class Circuit:
                 If the i-th entry is True, the i-th qubit is initialized to |0>, otherwise the qubit will not be initialized.
         """
         if len(initialize_qubits) != self.qubits:
-            raise ValueError("Length of initialize_qubits must be equal to the number of qubits in the circuit.")
+            raise ValueError(
+                "Length of initialize_qubits must be equal to the number of qubits in the circuit."
+            )
         self._initialize_qubits = initialize_qubits
 
     def postselect_qubits(self, postselect_qubits: list[int]) -> None:
@@ -103,11 +178,17 @@ class Circuit:
         """
         measurement_count = sum(1 for g in self.gates if isinstance(g, Measurement))
         if len(postselect_qubits) != measurement_count:
-            raise ValueError("Length of postselect_qubits must be equal to the number of measurement gates in the circuit.")
+            raise ValueError(
+                "Length of postselect_qubits must be equal to the number of measurement gates in the circuit."
+            )
         self._postselect_qubits = postselect_qubits
 
-
-    def verify_equality(self, other: 'Circuit', up_to_swaps: bool = False, up_to_global_phase: bool = True) -> bool:
+    def verify_equality(
+        self,
+        other: "Circuit",
+        up_to_swaps: bool = False,
+        up_to_global_phase: bool = True,
+    ) -> bool:
         """Composes the other circuit with the adjoint of this circuit, and tries to reduce
         it to the identity using :func:`simplify.full_reduce``. If successful returns True,
         if not returns None.
@@ -124,17 +205,23 @@ class Circuit:
         """
         if self.bits or other.bits:
             # TODO once full_gnd_reduce is merged
-            raise NotImplementedError("The equality verification does not support hybrid circuits.")
+            raise NotImplementedError(
+                "The equality verification does not support hybrid circuits."
+            )
 
         from ..simplify import full_reduce
+
         c = self.adjoint()
         c.add_circuit(other)
         g = c.to_graph()
         full_reduce(g)
-        if (g.num_vertices() == self.qubits*2 and
-                all(g.edge_type(e) == EdgeType.SIMPLE for e in g.edges())):
-            return ((up_to_swaps or all(g.connected(v,w) for v,w in zip(g.inputs(),g.outputs()))) and
-                    (up_to_global_phase or g.scalar.phase == 0))
+        if g.num_vertices() == self.qubits * 2 and all(
+            g.edge_type(e) == EdgeType.SIMPLE for e in g.edges()
+        ):
+            return (
+                up_to_swaps
+                or all(g.connected(v, w) for v, w in zip(g.inputs(), g.outputs()))
+            ) and (up_to_global_phase or g.scalar.phase == 0)
         else:
             return False
 
@@ -154,8 +241,7 @@ class Circuit:
         self.gates.append(gate)
 
     def prepend_gate(self, gate: Gate | str, *args: Any, **kwargs: Any) -> None:
-        """The same as add_gate, but adds the gate to the start of the circuit, not the end.
-        """
+        """The same as add_gate, but adds the gate to the start of the circuit, not the end."""
         if isinstance(gate, str):
             gate_class = gate_types[gate]
             gate = gate_class(*args, **kwargs)
@@ -172,7 +258,12 @@ class Circuit:
         for g in gates.split(" "):
             self.add_gate(g, qubit)
 
-    def add_circuit(self, circ: 'Circuit', mask: list[int] | None = None, bit_mask: list[int] | None = None) -> None:
+    def add_circuit(
+        self,
+        circ: "Circuit",
+        mask: list[int] | None = None,
+        bit_mask: list[int] | None = None,
+    ) -> None:
         """Adds the gate of another circuit to this one. If ``mask`` is not given,
         then they must have the same amount of qubits and they are mapped one-to-one.
         If mask is given then it must be a list specifying to which qubits the qubits
@@ -212,23 +303,23 @@ class Circuit:
             g = gate.reposition(mask, bit_mask)
             self.add_gate(g)
 
-    def tensor(self, other: CircuitLike) -> 'Circuit':
+    def tensor(self, other: CircuitLike) -> "Circuit":
         """Takes the tensor product of two Circuits. Places the second one below the first.
         Can also be done as an operator: `circuit1 @ circuit2`."""
         if isinstance(other, Gate):
-            c2 = Circuit(other._max_target()+1)
+            c2 = Circuit(other._max_target() + 1)
             c2.add_gate(other)
             other = c2
         if not isinstance(other, Circuit):
             raise Exception("Cannot tensor type", type(other), "to Circuit")
         c = Circuit(self.qubits + other.qubits)
         c.gates = [g.copy() for g in self.gates]
-        mask = [i+self.qubits for i in range(other.qubits)]
-        bit_mask = [i+self.bits for i in range(other.bits)]
+        mask = [i + self.qubits for i in range(other.qubits)]
+        bit_mask = [i + self.bits for i in range(other.bits)]
         c.gates.extend([g.reposition(mask, bit_mask) for g in other.gates])
         return c
 
-    def to_basic_gates(self, preserve_gadgets: bool = False) -> 'Circuit':
+    def to_basic_gates(self, preserve_gadgets: bool = False) -> "Circuit":
         """Returns a new circuit with every gate expanded in terms of X/Z phases, Hadamards
         and the 2-qubit gates CNOT, CZ, CX."""
         c = Circuit(self.qubits, name=self.name, bit_amount=self.bits)
@@ -239,7 +330,7 @@ class Circuit:
                 c.gates.extend(g.to_basic_gates())
         return c
 
-    def split_phase_gates(self) -> 'Circuit':
+    def split_phase_gates(self) -> "Circuit":
         c = Circuit(self.qubits, name=self.name)
         for g in self.gates:
             if isinstance(g, (ZPhase, XPhase)):
@@ -250,7 +341,7 @@ class Circuit:
 
     ### OPERATORS
 
-    def __iadd__(self, other: CircuitLike) -> 'Circuit':
+    def __iadd__(self, other: CircuitLike) -> "Circuit":
         if isinstance(other, Circuit):
             self.add_circuit(other)
             if other.qubits > self.qubits:
@@ -263,7 +354,7 @@ class Circuit:
             raise Exception("Cannot add object of type", type(other), "to Circuit")
         return self
 
-    def __add__(self, other: CircuitLike) -> 'Circuit':
+    def __add__(self, other: CircuitLike) -> "Circuit":
         c = self.copy()
         c += other
         return c
@@ -274,9 +365,8 @@ class Circuit:
     def __iter__(self) -> Iterator[Gate]:
         return iter(self.gates)
 
-    def __matmul__(self, other: CircuitLike) -> 'Circuit':
+    def __matmul__(self, other: CircuitLike) -> "Circuit":
         return self.tensor(other)
-
 
     ### MATRIX EMULATION (FOR E.G. Mat2.gauss)
 
@@ -286,18 +376,17 @@ class Circuit:
     def col_add(self, q0: int, q1: int) -> None:
         self.prepend_gate("CNOT", q1, q0)
 
-
     ### CONVERSION METHODS
 
-
     @staticmethod
-    def from_graph(g: BaseGraph, split_phases: bool = True) -> 'Circuit':
+    def from_graph(g: BaseGraph, split_phases: bool = True) -> "Circuit":
         """Produces a :class:`Circuit` containing the gates of the given ZX-graph.
         If the ZX-graph is not circuit-like then the behaviour of this function
         is undefined.
         ``split_phases`` governs whether nodes with phases should be split into
         Z,S, and T gates or if generic ZPhase/XPhase gates should be used."""
         from .graphparser import graph_to_circuit
+
         return graph_to_circuit(g, split_phases=split_phases)
 
     def to_graph(
@@ -306,7 +395,7 @@ class Circuit:
         compress_rows: bool = True,
         backend: str | None = None,
         elide_initial_resets: bool = False,
-    ) -> BaseGraph:
+    ) -> BaseGraph[VT, ET]:
         """Turns the circuit into a ZX-Graph.
         If ``compress_rows`` is set, it tries to put single qubit gates on different qubits,
         on the same row.
@@ -332,11 +421,15 @@ class Circuit:
             elide_initial_resets=elide_initial_resets,
         )
 
-    def to_tensor(self, preserve_scalar: bool = True, strategy: TensorStrategy = 'auto') -> np.ndarray:
+    def to_tensor(
+        self, preserve_scalar: bool = True, strategy: TensorStrategy = "auto"
+    ) -> np.ndarray:
         """Returns a numpy tensor describing the circuit."""
         return self.to_graph().to_tensor(preserve_scalar, strategy)
 
-    def to_matrix(self, preserve_scalar: bool = True, strategy: TensorStrategy = 'auto') -> np.ndarray:
+    def to_matrix(
+        self, preserve_scalar: bool = True, strategy: TensorStrategy = "auto"
+    ) -> np.ndarray:
         """Returns a numpy matrix describing the circuit."""
         return self.to_graph().to_matrix(preserve_scalar, strategy)
 
@@ -344,77 +437,85 @@ class Circuit:
         """Converts circuit into a representation that can be copy-pasted
         into the ZX-calculus Discord server."""
         from .emojiparser import circuit_to_emoji
+
         return circuit_to_emoji(self)
 
     @staticmethod
-    def load(circuitfile: str) -> 'Circuit':
+    def load(circuitfile: str) -> "Circuit":
         """Tries to detect the circuit description language from the filename and its contents,
         and then tries to load the file into a circuit."""
         from .quipperparser import quipper_center_block
 
         ext = determine_file_type(circuitfile)
-        if ext == 'qc':
+        if ext == "qc":
             return Circuit.from_qc_file(circuitfile)
-        if ext == 'qasm':
+        if ext == "qasm":
             return Circuit.from_qasm_file(circuitfile)
-        if ext == 'qsim':
+        if ext == "qsim":
             return Circuit.from_qsim_file(circuitfile)
-        if ext == 'qgraph':
-            raise TypeError(".qgraph files are not Circuits. Please load them as graphs using json_to_graph")
-        if ext == 'quipper':
+        if ext == "qgraph":
+            raise TypeError(
+                ".qgraph files are not Circuits. Please load them as graphs using json_to_graph"
+            )
+        if ext == "quipper":
             return Circuit.from_quipper_file(circuitfile)
         raise TypeError("Couldn't determine filetype")
 
     @staticmethod
-    def from_qc(s: str) -> 'Circuit':
+    def from_qc(s: str) -> "Circuit":
         from .qcparser import parse_qc
+
         return parse_qc(s)
 
     @staticmethod
-    def from_qc_file(fname: str) -> 'Circuit':
+    def from_qc_file(fname: str) -> "Circuit":
         """Produces a :class:`Circuit` based on a .qc description of a circuit.
         If a Toffoli gate with more than 2 controls is encountered, ancilla qubits are added.
         Currently up to 5 controls are supported."""
         from .qcparser import parse_qc
-        with open(fname, 'r') as f:
+
+        with open(fname, "r") as f:
             data = f.read()
         c = parse_qc(data)
         c.name = os.path.basename(fname)
         return c
 
     @staticmethod
-    def from_qsim_file(fname: str) -> 'Circuit':
+    def from_qsim_file(fname: str) -> "Circuit":
         """Produces a :class:`Circuit` based on a .qsim description of a circuit."""
         from .qsimparser import parse_qsim
-        with open(fname, 'r') as f:
+
+        with open(fname, "r") as f:
             data = f.read()
         c = parse_qsim(data)
         c.name = os.path.basename(fname)
         return c
 
     @staticmethod
-    def from_quipper(s: str) -> 'Circuit':
+    def from_quipper(s: str) -> "Circuit":
         """Produces a :class:`Circuit` based on a Quipper ASCII description of a circuit.
         Currently measurement instructions are not supported and are discarded."""
         from .quipperparser import parse_quipper_block
+
         text = s.strip()
         lines = text.splitlines()
-        if text.find('Subroutine') == -1:
+        if text.find("Subroutine") == -1:
             c = parse_quipper_block(lines)
             return c
         else:
             raise TypeError("Subroutines are not supported")
 
     @staticmethod
-    def from_quipper_file(fname: str) -> 'Circuit':
+    def from_quipper_file(fname: str) -> "Circuit":
         """Produces a :class:`Circuit` based on a Quipper ASCII description of a circuit.
         Currently measurement instructions are not supported and are discarded."""
         from .quipperparser import parse_quipper_block, quipper_center_block
+
         try:
-            with open(fname, 'r') as f:
+            with open(fname, "r") as f:
                 text = f.read().strip()
                 lines = text.splitlines()
-            if text.find('Subroutine') == -1:
+            if text.find("Subroutine") == -1:
                 c = parse_quipper_block(lines)
                 c.name = os.path.basename(fname)
                 return c
@@ -424,31 +525,37 @@ class Circuit:
             return quipper_center_block(fname)
 
     @staticmethod
-    def from_qasm(s: str, strict: bool = True) -> 'Circuit':
+    def from_qasm(s: str, strict: bool = True) -> "Circuit":
         """Produces a :class:`Circuit` based on a QASM input string.
         Supports OpenQASM 2 and 3, including ``reset``, ``measure``,
         and ``if`` (classical control / feedforward) statements.
         It currently doesn't support custom gates that have parameters."""
         from .qasmparser import QASMParser
+
         p = QASMParser()
         return p.parse(s, strict=strict)
 
     @staticmethod
-    def from_qasm_file(fname: str) -> 'Circuit':
+    def from_qasm_file(fname: str) -> "Circuit":
         """Produces a :class:`Circuit` based on a QASM description of a circuit.
         Supports OpenQASM 2 and 3, including ``reset``, ``measure``,
         and ``if`` (classical control / feedforward) statements.
         It currently doesn't support custom gates that have parameters."""
         from .qasmparser import QASMParser
+
         p = QASMParser()
-        with open(fname, 'r') as f:
+        with open(fname, "r") as f:
             c = p.parse(f.read())
         c.name = os.path.basename(fname)
         return c
 
     def to_quipper(self) -> str:
         """Produces a Quipper ASCII description of the circuit."""
-        s = "Inputs: " + ", ".join("{!s}:Qbit".format(i) for i in range(self.qubits)) + "\n"
+        s = (
+            "Inputs: "
+            + ", ".join("{!s}:Qbit".format(i) for i in range(self.qubits))
+            + "\n"
+        )
         for g in self.gates:
             s += g.to_quipper() + "\n"
         s += "Outputs: " + ", ".join("{!s}:Qbit".format(i) for i in range(self.qubits))
@@ -467,10 +574,10 @@ class Circuit:
         cregs: dict[str, int] = {}
         for g in self.gates:
             if isinstance(g, Measurement):
-                if g.result_symbol is not None and '[' in g.result_symbol:
+                if g.result_symbol is not None and "[" in g.result_symbol:
                     # result_symbol is e.g. "c[2]"; extract register name and index.
-                    regname, idx_str = g.result_symbol.split('[', 1)
-                    idx = int(idx_str.rstrip(']')) + 1
+                    regname, idx_str = g.result_symbol.split("[", 1)
+                    idx = int(idx_str.rstrip("]")) + 1
                     cregs[regname] = max(cregs.get(regname, 0), idx)
                 elif g.result_bit is not None:
                     # result_bit uses the default "c" register.
@@ -498,20 +605,17 @@ class Circuit:
         s += "END\n"
         return s
 
-
-
     ### STAT FUNCTIONS
-
 
     def tcount(self) -> int:
         """Returns the amount of T-gates necessary to implement this circuit."""
         return sum(g.tcount() for g in self.gates)
-        #return sum(1 for g in self.gates if isinstance(g, (ZPhase, XPhase, ParityPhase)) and g.phase.denominator >= 4)
+        # return sum(1 for g in self.gates if isinstance(g, (ZPhase, XPhase, ParityPhase)) and g.phase.denominator >= 4)
 
     def twoqubitcount(self) -> int:
         """Returns the amount of 2-qubit gates necessary to implement this circuit."""
         c = self.to_basic_gates()
-        return sum(1 for g in c.gates if g.name in ('CNOT','CZ'))
+        return sum(1 for g in c.gates if g.name in ("CNOT", "CZ"))
 
     def stats(self, depth: bool = False) -> str:
         """Returns statistics on the amount of gates in the circuit, separated into different classes
@@ -521,15 +625,26 @@ class Circuit:
         {} is the T-count
         {} Cliffords among which
         {} 2-qubit gates ({} CNOT, {} other) and
-        {} Hadamard gates.""".format(d["name"], d["qubits"], d["gates"],
-                d["tcount"], d["clifford"], d["twoqubit"], d["cnot"], d["twoqubit"] - d["cnot"], d["had"])
+        {} Hadamard gates.""".format(
+            d["name"],
+            d["qubits"],
+            d["gates"],
+            d["tcount"],
+            d["clifford"],
+            d["twoqubit"],
+            d["cnot"],
+            d["twoqubit"] - d["cnot"],
+            d["had"],
+        )
         if d["measurement"] > 0:
             s += "\nThere are {} measurement gates".format(d["measurement"])
         if d["other"] > 0:
             s += "\nThere are {} gates of a different type".format(d["other"])
         if depth:
             s += "\nThe circuit depth is {}".format(d["depth"])
-            s += "\nThe circuit depth if no CZs are possible is {}".format(d["depth_cz"])
+            s += "\nThe circuit depth if no CZs are possible is {}".format(
+                d["depth_cz"]
+            )
         return s
 
     def stats_dict(self, depth: bool = False) -> dict:
@@ -547,14 +662,16 @@ class Circuit:
             total += 1
             tcount += g.tcount()
             if isinstance(g, (ZPhase, XPhase)):
-                if g.phase.denominator <= 2: clifford += 1
+                if g.phase.denominator <= 2:
+                    clifford += 1
             elif isinstance(g, HAD):
                 hadamard += 1
                 clifford += 1
             elif isinstance(g, (CZ, XCX, CNOT)):
                 twoqubit += 1
                 clifford += 1
-                if isinstance(g, CNOT): cnot += 1
+                if isinstance(g, CNOT):
+                    cnot += 1
             elif isinstance(g, Measurement):
                 measurement += 1
             else:
@@ -574,12 +691,16 @@ class Circuit:
         d["depth_cz"] = 0
         if depth:
             c = Circuit(self.qubits)
-            c.gates = [basic_gate for g in self.gates for basic_gate in g.to_basic_gates()]
+            c.gates = [
+                basic_gate for g in self.gates for basic_gate in g.to_basic_gates()
+            ]
             d["depth"] = c.depth()
             basic_no_cz = []
             for g in c.gates:
                 if isinstance(g, CZ):
-                    basic_no_cz.extend([HAD(g.target), CNOT(g.control, g.target), HAD(g.target)])
+                    basic_no_cz.extend(
+                        [HAD(g.target), CNOT(g.control, g.target), HAD(g.target)]
+                    )
                 else:
                     basic_no_cz.append(g)
             c.gates = basic_no_cz
@@ -596,7 +717,9 @@ class Circuit:
                 min_depth[g.target] = gate_depth
                 min_depth[g.control] = gate_depth
             elif isinstance(g, (CCZ, Tofolli)):
-                gate_depth = max(min_depth[g.target], min_depth[g.ctrl1], min_depth[g.ctrl2]) + 1
+                gate_depth = (
+                    max(min_depth[g.target], min_depth[g.ctrl1], min_depth[g.ctrl2]) + 1
+                )
                 min_depth[g.target] = gate_depth
                 min_depth[g.ctrl1] = gate_depth
                 min_depth[g.ctrl2] = gate_depth
@@ -604,30 +727,30 @@ class Circuit:
 
 
 def determine_file_type(circuitfile: str) -> str:
-        """Tries to figure out in which format the file is given (quipper, qasm or qc)"""
-        fname = circuitfile
-        ext = os.path.splitext(fname)[-1]
-        if ext in ('.qc', '.tfc'):
-            return "qc"
-        if ext.find('qasm') != -1:
-            return "qasm"
-        if ext == '.qgraph':
-            return "qgraph"
-        if ext == '.qsim':
-            return 'qsim'
-        if ext.find('quip') != -1:
-            return "quipper"
-        f = open(fname, 'r')
-        data = f.read(128)
-        f.close()
-        if data.startswith('Inputs:'):
-            return "quipper"
-        if data.find('.v') != -1 or data.find('.i') != -1 or data.find('.o') != -1:
-            return "qc"
-        if data.find('QASM') != -1:
-            return "qasm"
+    """Tries to figure out in which format the file is given (quipper, qasm or qc)"""
+    fname = circuitfile
+    ext = os.path.splitext(fname)[-1]
+    if ext in (".qc", ".tfc"):
+        return "qc"
+    if ext.find("qasm") != -1:
+        return "qasm"
+    if ext == ".qgraph":
+        return "qgraph"
+    if ext == ".qsim":
+        return "qsim"
+    if ext.find("quip") != -1:
+        return "quipper"
+    f = open(fname, "r")
+    data = f.read(128)
+    f.close()
+    if data.startswith("Inputs:"):
+        return "quipper"
+    if data.find(".v") != -1 or data.find(".i") != -1 or data.find(".o") != -1:
+        return "qc"
+    if data.find("QASM") != -1:
+        return "qasm"
 
-        raise TypeError("Couldn't determine circuit format.")
+    raise TypeError("Couldn't determine circuit format.")
 
 
 def id(n: int) -> Circuit:

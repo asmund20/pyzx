@@ -14,38 +14,53 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from pyzx.graph.graph_w import GraphW
+
 from .base import BaseGraph
 from .graph_s import GraphS
 from .multigraph import Multigraph
 
 try:
-	import quizx  # type: ignore
+    import quizx  # type: ignore
 except ImportError:
-	quizx = None
+    quizx = None
 
-backends = { 'simple': True, 'multigraph': True, 'quizx-vec': False if quizx is None else True }
+backends = {
+    "simple": True,
+    "multigraph": True,
+    "quizx-vec": False if quizx is None else True,
+    "while": True,
+}
+
 
 def Graph(backend: str | None = None) -> BaseGraph:
-	"""Returns an instance of an implementation of :class:`~pyzx.graph.base.BaseGraph`.
-	By default :class:`~pyzx.graph.graph_s.GraphS` is used.
-	Currently ``backend`` is allowed to be `simple` (for the default),
-	`multigraph` (for allowing parallel edges), or `quizx-vec` (if QuiZX is installed).
-	This method is the preferred way to instantiate a ZX-diagram in PyZX.
+    """Returns an instance of an implementation of :class:`~pyzx.graph.base.BaseGraph`.
+    By default :class:`~pyzx.graph.graph_s.GraphS` is used.
+    Currently ``backend`` is allowed to be `simple` (for the default),
+    `multigraph` (for allowing parallel edges), or `quizx-vec` (if QuiZX is installed).
+    This method is the preferred way to instantiate a ZX-diagram in PyZX.
 
-	Example:
-		To construct an empty ZX-diagram, just write::
+    Example:
+            To construct an empty ZX-diagram, just write::
 
-			g = zx.Graph()
-		
-	"""
-	if backend is None: backend = 'simple'
-	if backend not in backends:
-		raise KeyError("Unavailable backend '{}'".format(backend))
-	if backend == 'simple': return GraphS()
-	if backend == 'multigraph': return Multigraph()
-	if backend == 'quizx-vec': return quizx.VecGraph()
-	return GraphS()
+                    g = zx.Graph()
 
-Graph.from_json = GraphS.from_json # type: ignore
-Graph.from_tikz = GraphS.from_tikz # type: ignore
-Graph.load = GraphS.load # type: ignore
+    """
+    if backend is None:
+        backend = "simple"
+    if backend not in backends:
+        raise KeyError("Unavailable backend '{}'".format(backend))
+    if backend == "simple":
+        return GraphS()
+    if backend == "multigraph":
+        return Multigraph()
+    if backend == "while":
+        return GraphW()
+    if backend == "quizx-vec":
+        return quizx.VecGraph()
+    return GraphS()
+
+
+Graph.from_json = GraphS.from_json  # type: ignore
+Graph.from_tikz = GraphS.from_tikz  # type: ignore
+Graph.load = GraphS.load  # type: ignore

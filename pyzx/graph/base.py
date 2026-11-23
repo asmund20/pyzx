@@ -254,6 +254,14 @@ class BaseGraph(Generic[VT, ET], metaclass=DocstringMeta):
         """Sets the phase of the vertex to the given value."""
         raise NotImplementedError("Not implemented on backend" + type(self).backend)
 
+    def set_nestedness(self, vertex: VT, nestedness: int) -> None:
+        """Sets the nestedness of the vertex to the given value"""
+        raise NotImplementedError("Not implemented on backend" + type(self).backend)
+
+    def set_is_while_control(self, vertex: VT, is_while_control: bool = True):
+        """Sets the while control status of the vertex to the given value"""
+        raise NotImplementedError("Not implemented on backend" + type(self).backend)
+
     def qubit(self, vertex: VT) -> FloatInt:
         """Returns the qubit index associated to the vertex.
         If no index has been set, returns -1."""
@@ -413,6 +421,8 @@ class BaseGraph(Generic[VT, ET], metaclass=DocstringMeta):
         phase: FractionLike | None = None,
         ground: bool = False,
         index: VT | None = None,
+        nestedness: int = 0,
+        is_while_control: bool = False,
         allow_complex_phase: bool = False,
     ) -> VT:
         """Add a single vertex to the graph and return its index.
@@ -434,6 +444,8 @@ class BaseGraph(Generic[VT, ET], metaclass=DocstringMeta):
         self.set_qubit(v, qubit)
         self.set_row(v, row)
         self.set_phase(v, phase, allow_complex_phase)
+        self.set_nestedness(v, nestedness)
+        self.set_is_while_control(v, is_while_control)
         if ground:
             self.set_ground(v, True)
         if self.track_phases:

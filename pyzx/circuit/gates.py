@@ -354,6 +354,7 @@ class Gate:
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         """
         Add the converted gate to the graph.
@@ -376,8 +377,18 @@ class Gate:
         phase: FractionLike = 0,
         etype: EdgeType = EdgeType.SIMPLE,
         ground: bool = False,
+        nestedness: int = 0,
+        is_while_control: bool = False,
     ) -> VT:
-        v = g.add_vertex(t, mapper.to_qubit(l), r, phase, ground)
+        v = g.add_vertex(
+            t,
+            mapper.to_qubit(l),
+            r,
+            phase,
+            ground,
+            nestedness=nestedness,
+            is_while_control=is_while_control,
+        )
         g.add_edge((mapper.prev_vertex(l), v), etype)
         mapper.set_prev_vertex(l, v)
         return v
@@ -401,6 +412,7 @@ class ZPhase(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         self.graph_add_node(
             g,
@@ -409,6 +421,7 @@ class ZPhase(Gate):
             self.target,
             q_mapper.next_row(self.target),
             self.phase,
+            nestedness=nestedness,
         )
         q_mapper.advance_next_row(self.target)
 
@@ -520,6 +533,7 @@ class XPhase(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         self.graph_add_node(
             g,
@@ -528,6 +542,7 @@ class XPhase(Gate):
             self.target,
             q_mapper.next_row(self.target),
             self.phase,
+            nestedness=nestedness,
         )
         q_mapper.advance_next_row(self.target)
 
@@ -649,6 +664,7 @@ class CSX(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -713,6 +729,7 @@ class YPhase(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -752,6 +769,7 @@ class CY(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -785,9 +803,13 @@ class HAD(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         v = g.add_vertex(
-            VertexType.Z, q_mapper.to_qubit(self.target), q_mapper.next_row(self.target)
+            VertexType.Z,
+            q_mapper.to_qubit(self.target),
+            q_mapper.next_row(self.target),
+            nestedness=nestedness,
         )
         g.add_edge((q_mapper.prev_vertex(self.target), v), EdgeType.HADAMARD)
         q_mapper.set_prev_vertex(self.target, v)
@@ -812,11 +834,16 @@ class CNOT(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         [top, bot] = sorted([self.target, self.control])
         r = max(q_mapper.next_row(r_) for r_ in range(top, bot + 1))
-        t = self.graph_add_node(g, q_mapper, VertexType.X, self.target, r)
-        c = self.graph_add_node(g, q_mapper, VertexType.Z, self.control, r)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.X, self.target, r, nestedness=nestedness
+        )
+        c = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.control, r, nestedness=nestedness
+        )
         g.add_edge((t, c))
         for r_ in range(top, bot + 1):
             q_mapper.set_next_row(r_, r + 1)
@@ -867,10 +894,15 @@ class CZ(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         r = max(q_mapper.next_row(self.target), q_mapper.next_row(self.control))
-        t = self.graph_add_node(g, q_mapper, VertexType.Z, self.target, r)
-        c = self.graph_add_node(g, q_mapper, VertexType.Z, self.control, r)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.target, r, nestedness=nestedness
+        )
+        c = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.control, r, nestedness=nestedness
+        )
         g.add_edge((t, c), EdgeType.HADAMARD)
         q_mapper.set_next_row(self.target, r + 1)
         q_mapper.set_next_row(self.control, r + 1)
@@ -941,22 +973,28 @@ class MCZWithHadPhase(MCGate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         r = max(
             q_mapper.next_row(self.target),
             *map(q_mapper.next_row, self.ctrls or ()),
         )
-        t = self.graph_add_node(g, q_mapper, VertexType.Z, self.target, r)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.target, r, nestedness=nestedness
+        )
         h = g.add_vertex(
             VertexType.H_BOX,
             self.target - 0.5,
             r + 0.5,
             phase=self.hPhase,
             allow_complex_phase=True,
+            nestedness=nestedness,
         )
         g.add_edge((t, h), EdgeType.SIMPLE)
         cs = [
-            self.graph_add_node(g, q_mapper, VertexType.Z, ctrl, r)
+            self.graph_add_node(
+                g, q_mapper, VertexType.Z, ctrl, r, nestedness=nestedness
+            )
             for ctrl in self.ctrls or ()
         ]
 
@@ -996,20 +1034,29 @@ class MCX(MCGate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         r = max(
             q_mapper.next_row(self.target),
             *map(q_mapper.next_row, self.ctrls or ()),
         )
 
-        t = self.graph_add_node(g, q_mapper, VertexType.X, self.target, r)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.X, self.target, r, nestedness=nestedness
+        )
         cs = [
-            self.graph_add_node(g, q_mapper, VertexType.Z, ctrl, r)
+            self.graph_add_node(
+                g, q_mapper, VertexType.Z, ctrl, r, nestedness=nestedness
+            )
             for ctrl in self.ctrls or ()
         ]
 
-        h_c = g.add_vertex(VertexType.H_BOX, self.target - 0.5, r + 0.5)
-        h = g.add_vertex(VertexType.H_BOX, self.target - 0.25, r + 0.25)
+        h_c = g.add_vertex(
+            VertexType.H_BOX, self.target - 0.5, r + 0.5, nestedness=nestedness
+        )
+        h = g.add_vertex(
+            VertexType.H_BOX, self.target - 0.25, r + 0.25, nestedness=nestedness
+        )
 
         g.add_edge((h, h_c), EdgeType.SIMPLE)
 
@@ -1041,6 +1088,7 @@ class MCHAD(MCGate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         # Add multi-controlled X
         MCX(
@@ -1076,10 +1124,15 @@ class XCX(CZ):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         r = max(q_mapper.next_row(self.target), q_mapper.next_row(self.control))
-        t = self.graph_add_node(g, q_mapper, VertexType.X, self.target, r)
-        c = self.graph_add_node(g, q_mapper, VertexType.X, self.control, r)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.X, self.target, r, nestedness=nestedness
+        )
+        c = self.graph_add_node(
+            g, q_mapper, VertexType.X, self.control, r, nestedness=nestedness
+        )
         g.add_edge((t, c), EdgeType.HADAMARD)
         q_mapper.set_next_row(self.target, r + 1)
         q_mapper.set_next_row(self.control, r + 1)
@@ -1105,6 +1158,7 @@ class SWAP(CZ):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1134,6 +1188,7 @@ class CRX(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1163,6 +1218,7 @@ class CRY(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1192,6 +1248,7 @@ class CRZ(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1227,6 +1284,7 @@ class RXX(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1276,6 +1334,7 @@ class CHAD(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1360,13 +1419,19 @@ class ParityPhase(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         if self.as_gadget:
             # Create phase gadget structure directly in the graph.
             anchors = []
             for t in self.targets:
                 v = self.graph_add_node(
-                    g, q_mapper, VertexType.Z, t, q_mapper.next_row(t)
+                    g,
+                    q_mapper,
+                    VertexType.Z,
+                    t,
+                    q_mapper.next_row(t),
+                    nestedness=nestedness,
                 )
                 anchors.append(v)
                 q_mapper.advance_next_row(t)
@@ -1426,140 +1491,6 @@ class RZZ(ParityPhase):
         g.target = mask[self.target]
         g.targets = (g.control, g.target)
         return g
-
-
-class FSim(Gate):
-    name = "FSim"
-    qsim_name = "fs"
-    print_phase = True
-
-    def __init__(
-        self, control: int, target: int, theta: FractionLike, phi: FractionLike
-    ) -> None:
-        # TODO: this version assumes theta is always (pi/2)
-        assert theta == Fraction(1, 2)
-        self.control = control
-        self.target = target
-        self.theta = theta
-        self.phi = phi
-        self.phases = [theta, phi]
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, FSim):
-            return False
-        if self.index != other.index:
-            return False
-        if (
-            self.control == other.control
-            and self.target == other.target
-            and self.theta == other.theta
-            and self.phi == other.phi
-        ):
-            return True
-        return False
-
-    def __str__(self) -> str:
-        return "FSim({!s}, {!s}, {!s}, {!s})".format(
-            self.control, self.target, self.theta, self.phi
-        )
-
-    def reposition(self, mask: list[int], bit_mask: list[int] | None = None) -> "FSim":
-        g = self.copy()
-        g.control = mask[self.control]
-        g.target = mask[self.target]
-        return g
-
-    def to_basic_gates(self) -> list[Gate]:
-        # TODO
-        # cnots = [CNOT(self.targets[i],self.targets[i+1]) for i in range(len(self.targets)-1)]
-        # p = ZPhase(self.targets[-1], self.phase)
-        return [self]
-
-    def to_graph(
-        self,
-        g: BaseGraph[VT, ET],
-        q_mapper: TargetMapper[VT],
-        c_mapper: TargetMapper[VT],
-    ) -> None:
-        # TODO: this version assumes theta is always (pi/2)
-        r = max(q_mapper.next_row(self.target), q_mapper.next_row(self.control))
-        qmin = min(self.target, self.control)
-        c0 = self.graph_add_node(g, q_mapper, VertexType.Z, self.control, r)
-        t0 = self.graph_add_node(g, q_mapper, VertexType.Z, self.target, r)
-        c = g.add_vertex(VertexType.Z, self.control, r + 1)
-        t = g.add_vertex(VertexType.Z, self.target, r + 1)
-        g.add_edge((c0, t))
-        g.add_edge((t0, c))
-        q_mapper.set_prev_vertex(self.control, c)
-        q_mapper.set_prev_vertex(self.target, t)
-
-        pg0 = g.add_vertex(VertexType.Z, qmin + 0.5, r + 2)
-        pg1 = g.add_vertex(VertexType.Z, qmin + 0.5, r + 3)
-
-        g.set_phase(c, Fraction(-1, 2) * self.phi)
-        g.set_phase(t, Fraction(-1, 2) * self.phi)
-        g.set_phase(pg1, (Fraction(1, 2) * self.phi) - Fraction(1, 2))
-
-        g.add_edge((c, pg0), EdgeType.HADAMARD)
-        g.add_edge((t, pg0), EdgeType.HADAMARD)
-        g.add_edge((pg0, pg1), EdgeType.HADAMARD)
-
-        # rs[self.target] = r+2
-        # rs[self.control] = r+2
-
-        q_mapper.shift_all_rows(4)
-        g.scalar.add_power(1)
-
-        # c1 = self.graph_add_node(g, q_mapper, VertexType.Z, self.control,r)
-        # t1 = self.graph_add_node(g, q_mapper, VertexType.Z, self.target,r)
-        # c2 = self.graph_add_node(g, q_mapper, VertexType.Z, self.control,r+1)
-        # t2 = self.graph_add_node(g, q_mapper, VertexType.Z, self.target,r+1)
-
-        # pg1 = g.add_vertex(VertexType.Z,qmin-0.5,r+1)
-        # pg1b = g.add_vertex(VertexType.Z,qmin-1.5,r+1, phase=self.theta)
-        # g.add_edge((c1,pg1),EdgeType.HADAMARD)
-        # g.add_edge((t1,pg1),EdgeType.HADAMARD)
-        # g.add_edge((pg1,pg1b),EdgeType.HADAMARD)
-
-        # pg2 = g.add_vertex(VertexType.Z,qmin-0.5,r+2)
-        # pg2b = g.add_vertex(VertexType.Z,qmin-1.5,r+2, phase=-self.theta)
-        # g.add_edge((c1,pg2),EdgeType.HADAMARD)
-        # g.add_edge((t1,pg2),EdgeType.HADAMARD)
-        # g.add_edge((c2,pg2),EdgeType.HADAMARD)
-        # g.add_edge((t2,pg2),EdgeType.HADAMARD)
-        # g.add_edge((pg2,pg2b),EdgeType.HADAMARD)
-
-        # if zh_form:
-        #     hbox = g.add_vertex(VertexType.H_BOX,qmin-0.5,r+3, phase=self.phi)
-        #     g.add_edge((c2,hbox),EdgeType.SIMPLE)
-        #     g.add_edge((t2,hbox),EdgeType.SIMPLE)
-        # else:
-        #     half_phi = Fraction(1,2) * self.phi
-        #     pg3 = g.add_vertex(VertexType.Z,qmin-0.5,r+3)
-        #     pg3b = g.add_vertex(VertexType.Z,qmin-1.5,r+3, phase=half_phi)
-        #     g.add_edge((c2,pg3),EdgeType.HADAMARD)
-        #     g.add_edge((t2,pg3),EdgeType.HADAMARD)
-        #     g.add_edge((pg3,pg3b),EdgeType.HADAMARD)
-        #     g.set_phase(c2, -half_phi)
-        #     g.set_phase(t2, -half_phi)
-
-        # q_mapper.shift_all_rows(5)
-
-        # h = g.add_vertex(VertexType.H_BOX, qmin + 0.5, r + 0.5)
-        # g.add_edge((t,h),EdgeType.SIMPLE)
-        # g.add_edge((c1,h),EdgeType.SIMPLE)
-        # g.add_edge((c2,h),EdgeType.SIMPLE)
-
-        # rs[self.target] = r+4
-        # rs[self.control] = r+4
-
-        # TODO
-        # for gate in self.to_basic_gates():
-        #    gate.to_graph(g, q_mapper, c_mapper)
-
-    def tcount(self) -> int:
-        # TODO
-        return 0  # 1 if self.phase.denominator > 2 else 0
 
 
 class CCZ(Gate):
@@ -1625,6 +1556,7 @@ class CCZ(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         # if basic_gates:
         #     for gate in self.to_basic_gates():
@@ -1636,10 +1568,16 @@ class CCZ(Gate):
             q_mapper.next_row(self.ctrl2),
         )
         qmin = min(self.target, self.ctrl1, self.ctrl2)
-        t = self.graph_add_node(g, q_mapper, VertexType.Z, self.target, r)
-        c1 = self.graph_add_node(g, q_mapper, VertexType.Z, self.ctrl1, r)
-        c2 = self.graph_add_node(g, q_mapper, VertexType.Z, self.ctrl2, r)
-        h = g.add_vertex(VertexType.H_BOX, qmin + 0.5, r + 0.5)
+        t = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.target, r, nestedness=nestedness
+        )
+        c1 = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.ctrl1, r, nestedness=nestedness
+        )
+        c2 = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.ctrl2, r, nestedness=nestedness
+        )
+        h = g.add_vertex(VertexType.H_BOX, qmin + 0.5, r + 0.5, nestedness=nestedness)
         g.add_edge((t, h), EdgeType.SIMPLE)
         g.add_edge((c1, h), EdgeType.SIMPLE)
         g.add_edge((c2, h), EdgeType.SIMPLE)
@@ -1696,6 +1634,7 @@ class Tofolli(CCZ):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         t = self.target
         HAD(t).to_graph(g, q_mapper, c_mapper)
@@ -1731,6 +1670,7 @@ class CSWAP(CCZ):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1767,6 +1707,7 @@ class U2(Gate):  # See https://arxiv.org/pdf/1707.03429.pdf
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1807,6 +1748,7 @@ class U3(Gate):  # See equation (5) of https://arxiv.org/pdf/1707.03429.pdf
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1861,6 +1803,7 @@ class CU3(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -1905,6 +1848,7 @@ class CU(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         for gate in self.to_basic_gates():
             gate.to_graph(g, q_mapper, c_mapper)
@@ -2161,6 +2105,7 @@ class ConditionalGate(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         inner = self.inner_gate
         # Single-qubit Z or X rotations: multiply phase by condition polynomial.
@@ -2174,6 +2119,7 @@ class ConditionalGate(Gate):
                 inner.target,
                 q_mapper.next_row(inner.target),
                 phase,
+                nestedness=nestedness,
             )
             q_mapper.advance_next_row(inner.target)
         elif isinstance(inner, XPhase):
@@ -2186,6 +2132,7 @@ class ConditionalGate(Gate):
                 inner.target,
                 q_mapper.next_row(inner.target),
                 phase,
+                nestedness=nestedness,
             )
             q_mapper.advance_next_row(inner.target)
         else:
@@ -2248,8 +2195,27 @@ class While(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
-        return super().to_graph(g, q_mapper, c_mapper)
+        max_target = self._max_target()
+        r = max(*(q_mapper.next_row(x) for x in range(max_target)))
+        c = self.graph_add_node(
+            g,
+            q_mapper,
+            VertexType.Z,
+            self.control,
+            r,
+            nestedness=nestedness,
+            is_while_control=True,
+        )
+
+        for x in self.body:
+            x.to_graph(g, q_mapper, c_mapper, nestedness + 1)
+
+        r = max(*(q_mapper.next_row(x) for x in range(max_target)))
+
+        for x in range(max_target):
+            q_mapper.set_next_row(x, r + 1)
 
 
 class DiscardBit(Gate):
@@ -2270,10 +2236,21 @@ class DiscardBit(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         r = c_mapper.next_row(self.target)
-        self.graph_add_node(g, c_mapper, VertexType.Z, self.target, r, ground=True)
-        u = g.add_vertex(VertexType.X, c_mapper.to_qubit(self.target), r + 1)
+        self.graph_add_node(
+            g,
+            c_mapper,
+            VertexType.Z,
+            self.target,
+            r,
+            ground=True,
+            nestedness=nestedness,
+        )
+        u = g.add_vertex(
+            VertexType.X, c_mapper.to_qubit(self.target), r + 1, nestedness=nestedness
+        )
         c_mapper.set_prev_vertex(self.target, u)
         c_mapper.set_next_row(self.target, r + 2)
 
@@ -2336,7 +2313,10 @@ class Measurement(Gate):
         return g
 
     def to_graph_symbolic_boolean(
-        self, g: BaseGraph[VT, ET], q_mapper: TargetMapper[VT]
+        self,
+        g: BaseGraph[VT, ET],
+        q_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         """Represent the measurement as a Z spider with a symbolic-phase leaf.
 
@@ -2355,10 +2335,16 @@ class Measurement(Gate):
             symbol_name = "m{}".format(self.target)
         phase = new_var(name=symbol_name, is_bool=True, registry=g.var_registry)
         # Z(0) on the qubit wire: the measurement itself.
-        meas_v = self.graph_add_node(g, q_mapper, VertexType.Z, self.target, r)
+        meas_v = self.graph_add_node(
+            g, q_mapper, VertexType.Z, self.target, r, nestedness=nestedness
+        )
         # X(phase) as a leaf: the classical outcome, branching off.
         outcome_v = g.add_vertex(
-            VertexType.X, q_mapper.to_qubit(self.target), r + 0.5, phase
+            VertexType.X,
+            q_mapper.to_qubit(self.target),
+            r + 0.5,
+            phase,
+            nestedness=nestedness,
         )
         g.add_edge((meas_v, outcome_v), EdgeType.SIMPLE)
         g.set_vdata(outcome_v, "outcome_type", "measurement")
@@ -2372,6 +2358,7 @@ class Measurement(Gate):
         g: BaseGraph[VT, ET],
         q_mapper: TargetMapper[VT],
         c_mapper: TargetMapper[VT],
+        nestedness: int = 0,
     ) -> None:
         self.to_graph_symbolic_boolean(g, q_mapper)
 

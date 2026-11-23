@@ -2197,6 +2197,61 @@ class ConditionalGate(Gate):
             )
 
 
+class While(Gate):
+    def __init__(self, control: int, body: list[Gate]):
+        self.control = control
+        self.body = body
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, While)
+            and self.control == other.control
+            and self.body == other.body
+        )
+
+    def reposition(self, mask: list[int], bit_mask: list[int] | None = None) -> "While":
+        g = self.copy()
+        g.control = mask[self.control]
+        g.body = [x.reposition(mask, bit_mask) for x in self.body]
+
+        return g
+
+    def _max_target(self) -> int:
+        return max(self.control, *(x._max_target() for x in self.body))
+
+    def tcount(self) -> int:
+        return sum(x.tcount() for x in self.body)
+
+    def to_qasm(self) -> str:
+        lines: list[str] = []
+
+        lines.append("if (true) {")
+
+        lines.append("bit result;")
+        lines.append(f"result = measure q[{self.control}]")
+
+        lines.append("while (result) {")
+
+        for x in self.body:
+            lines.append(x.to_qasm())
+
+        lines.append(f"result = measure q[{self.control}]")
+
+        lines.append("}")
+
+        lines.append("}")
+
+        return "\n".join(lines)
+
+    def to_graph(
+        self,
+        g: BaseGraph[VT, ET],
+        q_mapper: TargetMapper[VT],
+        c_mapper: TargetMapper[VT],
+    ) -> None:
+        return super().to_graph(g, q_mapper, c_mapper)
+
+
 class DiscardBit(Gate):
     name = "DiscardBit"
 

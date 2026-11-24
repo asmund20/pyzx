@@ -2199,7 +2199,9 @@ class While(Gate):
     ) -> None:
         max_target = self._max_target()
         r = max(*(q_mapper.next_row(x) for x in range(max_target)))
-        c = self.graph_add_node(
+
+        # Add while control measurement marker
+        _ = self.graph_add_node(
             g,
             q_mapper,
             VertexType.Z,
@@ -2209,10 +2211,35 @@ class While(Gate):
             is_while_control=True,
         )
 
+        # Init the state |1> for the control inside the loop
+        v = g.add_vertex(
+            VertexType.X,
+            q_mapper.to_qubit(self.control),
+            r,
+            nestedness=nestedness + 1,
+        )
+        NOT(self.control).to_graph(g, q_mapper, c_mapper, nestedness + 1)
+
         for x in self.body:
             x.to_graph(g, q_mapper, c_mapper, nestedness + 1)
 
         r = max(*(q_mapper.next_row(x) for x in range(max_target)))
+
+        # Add "measurement" node to the end of the loop body
+        _ = g.add_vertex(
+            VertexType.Z,
+            q_mapper.to_qubit(self.control),
+            r,
+            nestedness=nestedness + 1,
+        )
+
+        v = g.add_vertex(
+            VertexType.X,
+            q_mapper.to_qubit(self.control),
+            r,
+            nestedness=nestedness,
+        )
+        q_mapper.set_prev_vertex(self.control, v)
 
         for x in range(max_target):
             q_mapper.set_next_row(x, r + 1)
@@ -2399,7 +2426,6 @@ gate_types: dict[str, type[Gate]] = {
     "CRY": CRY,
     "RZZ": RZZ,
     "RXX": RXX,
-    "FSim": FSim,
     "InitAncilla": InitAncilla,
     "Reset": Reset,
     "PostSelect": PostSelect,

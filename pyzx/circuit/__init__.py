@@ -47,7 +47,6 @@ from .gates import (
     XCX,
     ConditionalGate,
     CPhase,
-    FSim,
     Gate,
     Measurement,
     ParityPhase,

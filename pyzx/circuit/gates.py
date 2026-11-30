@@ -2198,10 +2198,10 @@ class While(Gate):
         nestedness: int = 0,
     ) -> None:
         max_target = self._max_target()
-        r = max(*(q_mapper.next_row(x) for x in range(max_target)))
+        r = max(q_mapper.next_row(x) for x in range(max_target + 1))
 
         # Add while control measurement marker
-        _ = self.graph_add_node(
+        v_measurement = self.graph_add_node(
             g,
             q_mapper,
             VertexType.Z,
@@ -2211,38 +2211,57 @@ class While(Gate):
             is_while_control=True,
         )
 
+        q_mapper.set_next_row(self.control, r + 1)
+
         # Init the state |1> for the control inside the loop
-        v = g.add_vertex(
+        v = self.graph_add_node(
+            g,
+            q_mapper,
             VertexType.X,
-            q_mapper.to_qubit(self.control),
-            r,
+            self.control,
+            r + 1,
+            phase=Fraction(1, 1),
             nestedness=nestedness + 1,
+            is_while_control=True,
         )
-        NOT(self.control).to_graph(g, q_mapper, c_mapper, nestedness + 1)
+        # Disconnect the measurement node from the init node in the loop by
+        # adding an extra edge
+        _ = g.add_edge((v_measurement, v))
+        q_mapper.set_next_row(self.control, r + 2)
 
         for x in self.body:
             x.to_graph(g, q_mapper, c_mapper, nestedness + 1)
 
-        r = max(*(q_mapper.next_row(x) for x in range(max_target)))
+        r = max(q_mapper.next_row(x) for x in range(max_target + 1))
 
         # Add "measurement" node to the end of the loop body
-        _ = g.add_vertex(
+        v_measurement = self.graph_add_node(
+            g,
+            q_mapper,
             VertexType.Z,
-            q_mapper.to_qubit(self.control),
-            r,
-            nestedness=nestedness + 1,
-        )
-
-        v = g.add_vertex(
-            VertexType.X,
-            q_mapper.to_qubit(self.control),
+            self.control,
             r,
             nestedness=nestedness,
+            is_while_control=True,
         )
-        q_mapper.set_prev_vertex(self.control, v)
+        q_mapper.set_next_row(self.control, r + 1)
 
-        for x in range(max_target):
-            q_mapper.set_next_row(x, r + 1)
+        # Init thet state |0> for the control after the loop
+        v = self.graph_add_node(
+            g,
+            q_mapper,
+            VertexType.X,
+            self.control,
+            r + 1,
+            nestedness=nestedness,
+            is_while_control=True,
+        )
+        q_mapper.set_next_row(self.control, r + 2)
+        # Disconnect the measurement node from the init node in the loop by
+        # adding an extra edge
+        _ = g.add_edge((v_measurement, v))
+
+        q_mapper.set_all_rows_to_max()
 
 
 class DiscardBit(Gate):

@@ -256,7 +256,7 @@ class BaseGraph(Generic[VT, ET], metaclass=DocstringMeta):
 
     def set_nestedness(self, vertex: VT, nestedness: int) -> None:
         """Sets the nestedness of the vertex to the given value"""
-        raise NotImplementedError("Not implemented on backend" + type(self).backend)
+        raise NotImplementedError("Not implemented on backend " + type(self).backend)
 
     def set_is_while_control(self, vertex: VT, is_while_control: bool = True):
         """Sets the while control status of the vertex to the given value"""
